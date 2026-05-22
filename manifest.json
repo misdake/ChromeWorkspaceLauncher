@@ -1,0 +1,27 @@
+{
+   "action": {
+      "default_icon": {
+         "19": "assets/images/19.png",
+         "38": "assets/images/38.png"
+      },
+      "default_popup": "popup.html",
+      "default_title": "Workspace Launcher V3"
+   },
+   "background": {
+      "service_worker": "assets/js/background.js"
+   },
+   "chrome_url_overrides": {
+      "newtab": "index.html"
+   },
+   "description": "Quickly Launch Custom Workspaces",
+   "icons": {
+      "128": "assets/images/128.png",
+      "16": "assets/images/16.png",
+      "48": "assets/images/48.png"
+   },
+   "manifest_version": 3,
+   "name": "Workspace Launcher V3",
+   "permissions": [ "tabs", "storage" ],
+   "short_name": "Workspace Launcher V3",
+   "version": "1.3"
+}
