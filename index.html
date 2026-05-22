@@ -11,11 +11,14 @@
         <div id="workspacesHeader">
           <h1 id="workspaceTitle" class="mainTitle fade">WORKSPACES</h1>
 					<button class="headerButton fade" id="addWorkspaceButton">+ NEW</button>
+					<button class="headerButton fade" id="importWorkspacesButton">IMPORT</button>
+					<button class="headerButton fade" id="exportWorkspacesButton">EXPORT</button>
 					<button class="headerButton fade" id="workspacesEditButton">EDIT</button>
 					<button class="headerButton fade" id="workspacesShowAllButton">SHOW ALL</button>
 					<button class="headerButton fade" id="workspacesBackButton">BACK</button>
 					<button class="headerButton fade" id="workspacesDoneButton">DONE</button>
         </div> <!-- workspacesHeader -->
+				<input type="file" id="importWorkspacesFile" accept="application/json,.json" style="display:none;">
 				<p id="no_workspaces"><i>Click </i><b>+ NEW</b><i> to add a new workspace.</i></p>
         <ul id="workspaces">
         </ul> <!-- workspaces -->

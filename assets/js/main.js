@@ -35,6 +35,169 @@ function toggleSidebar() {
 }
 
 /////////////////////////
+// IMPORT / EXPORT
+/////////////////////////
+
+document.getElementById("exportWorkspacesButton").onclick = function() {
+  var payload = {
+    workspaces: workspaces,
+    order: order
+  };
+  var blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  var url = URL.createObjectURL(blob);
+  var link = document.createElement("a");
+  var timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+
+  link.href = url;
+  link.download = "workspace-launcher-" + timestamp + ".json";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+  showHelperMessage("WORKSPACES EXPORTED", 2500);
+}
+
+document.getElementById("importWorkspacesButton").onclick = function() {
+  document.getElementById("importWorkspacesFile").click();
+}
+
+document.getElementById("importWorkspacesFile").addEventListener("change", function(event) {
+  var file = event.target.files && event.target.files[0];
+  var reader;
+
+  if (!file) {
+    return;
+  }
+
+  reader = new FileReader();
+  reader.onload = function(loadEvent) {
+    var parsed, normalized;
+    try {
+      parsed = JSON.parse(loadEvent.target.result);
+      normalized = normalizeImportedWorkspaces(parsed);
+    } catch (error) {
+      showHelperMessage("IMPORT FAILED: INVALID JSON", 3500);
+      event.target.value = "";
+      return;
+    }
+
+    workspaces = normalized.workspaces;
+    order = normalized.order;
+    chrome.storage.sync.set({workspaces: workspaces, order: order});
+    renderWorkspaces();
+    updateNoWorkspaceMessage();
+    showHelperMessage("WORKSPACES IMPORTED", 3000);
+    event.target.value = "";
+  };
+
+  reader.onerror = function() {
+    showHelperMessage("IMPORT FAILED", 3000);
+    event.target.value = "";
+  };
+
+  reader.readAsText(file);
+});
+
+function normalizeImportedWorkspaces(raw) {
+  var importedWorkspaces = {};
+  var importedOrder = [];
+  var sourceWorkspaces;
+  var sourceOrder;
+  var i;
+
+  if (!raw || typeof raw !== "object") {
+    throw new Error("Invalid import payload");
+  }
+
+  if (raw.workspaces && typeof raw.workspaces === "object") {
+    sourceWorkspaces = raw.workspaces;
+    sourceOrder = Array.isArray(raw.order) ? raw.order : Object.keys(sourceWorkspaces);
+  } else if (Array.isArray(raw)) {
+    sourceWorkspaces = {};
+    sourceOrder = [];
+    for (i = 0; i < raw.length; i++) {
+      sourceWorkspaces["workspace-" + i + "-ws"] = raw[i];
+      sourceOrder.push("workspace-" + i + "-ws");
+    }
+  } else {
+    throw new Error("Invalid import payload");
+  }
+
+  for (i = 0; i < sourceOrder.length; i++) {
+    var originalId = sourceOrder[i];
+    var workspace = sourceWorkspaces[originalId];
+    var normalizedWorkspace = sanitizeWorkspace(workspace);
+    var id;
+
+    if (!normalizedWorkspace) {
+      continue;
+    }
+
+    id = normalizeWorkspaceId(originalId || normalizedWorkspace.name);
+    while (importedWorkspaces.hasOwnProperty(id)) {
+      id = id.replace(/-ws$/, "") + "-" + (i + 1) + "-ws";
+    }
+
+    importedWorkspaces[id] = normalizedWorkspace;
+    importedOrder.push(id);
+  }
+
+  if (importedOrder.length === 0) {
+    throw new Error("No valid workspaces");
+  }
+
+  return {
+    workspaces: importedWorkspaces,
+    order: importedOrder
+  };
+}
+
+function sanitizeWorkspace(workspace) {
+  var tabs;
+  var normalizedTabs = [];
+  var name;
+  var i;
+
+  if (!workspace || typeof workspace !== "object" || typeof workspace.name !== "string") {
+    return null;
+  }
+  name = workspace.name.trim();
+  if (name === "") {
+    return null;
+  }
+
+  tabs = Array.isArray(workspace.tabs) ? workspace.tabs : [];
+  for (i = 0; i < tabs.length; i++) {
+    var tab = tabs[i];
+    if (!tab || typeof tab.url !== "string" || tab.url.trim() === "") {
+      continue;
+    }
+    normalizedTabs.push({
+      url: tab.url.trim(),
+      pinned: !!tab.pinned,
+      active: !!tab.active
+    });
+  }
+
+  return {
+    name: name,
+    tabs: normalizedTabs
+  };
+}
+
+function normalizeWorkspaceId(value) {
+  var base = String(value || "workspace").trim().replace(/\s+/g, "-").toLowerCase();
+  base = base.replace(/[^a-z0-9\-_]/g, "");
+  if (base === "") {
+    base = "workspace";
+  }
+  if (!/-ws$/.test(base)) {
+    base += "-ws";
+  }
+  return base;
+}
+
+/////////////////////////
 // TAB ENTRY
 /////////////////////////
 
@@ -209,10 +372,19 @@ function loadWorkspaces() {
   var i, clone, workspaceName, workspace, id;
 
 	for (i = 0; i < order.length; i++) {
+		if (!workspaces[order[i]] || typeof workspaces[order[i]].name !== "string") {
+			continue;
+		}
 		workspaceName = workspaces[order[i]].name;
 		workspace = createWorkspaceButton(workspaceName, order[i]);
 		workspacesDiv.appendChild(workspace);
 	}
+}
+
+function renderWorkspaces() {
+	var workspacesDiv = document.getElementById("workspaces");
+	workspacesDiv.innerHTML = "";
+	loadWorkspaces();
 }
 
 // Returns the Button of a Workspace
